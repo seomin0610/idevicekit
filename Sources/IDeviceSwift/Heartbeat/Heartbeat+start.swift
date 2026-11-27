@@ -153,12 +153,17 @@ extension HeartbeatManager {
 		var addr = sockaddr_in()
 		memset(&addr, 0, MemoryLayout.size(ofValue: addr))
 		addr.sin_family = sa_family_t(AF_INET)
-		addr.sin_port = CFSwapInt16HostToBig(port_rsd)
 
 		guard inet_pton(AF_INET, ipAddress, &addr.sin_addr) == 1 else {
 			rp_pairing_file_free(pairingFile)
 			Logger.heartbeat.error("Invalid IP address")
 			throw IDeviceSwiftError(message: "Invalid IP address")
+		}
+
+		// remotepairingd picks its port at boot, so look it up
+		var ports = RemotePairingDiscovery.ports()
+		if !ports.contains(port_rsd) {
+			ports.append(port_rsd)
 		}
 
 		var failure: IDeviceSwiftError?
@@ -175,25 +180,40 @@ extension HeartbeatManager {
 			var newAdapter: AdapterHandle?
 			var newHandshake: RsdHandshakeHandle?
 
-			let result = withUnsafePointer(to: &addr) {
-				$0.withMemoryRebound(to: idevice_sockaddr.self, capacity: 1) { ptr in
-					tunnel_create_rppairing(
-						ptr,
-						socklen_t(MemoryLayout<sockaddr_in>.size),
-						"IdeviceKit",
-						pairingFile,
-						nil,
-						nil,
-						&newAdapter,
-						&newHandshake
-					)
+			for candidate in ports {
+				var candidateAddr = addr
+				candidateAddr.sin_port = CFSwapInt16HostToBig(candidate)
+
+				let result = withUnsafePointer(to: &candidateAddr) {
+					$0.withMemoryRebound(to: idevice_sockaddr.self, capacity: 1) { ptr in
+						tunnel_create_rppairing(
+							ptr,
+							socklen_t(MemoryLayout<sockaddr_in>.size),
+							"IdeviceKit",
+							pairingFile,
+							nil,
+							nil,
+							&newAdapter,
+							&newHandshake
+						)
+					}
 				}
+
+				if let err = result {
+					let error = IDeviceSwiftError(err)
+					Logger.heartbeat.error("RSD tunnel on port \(candidate) failed: \(error.description, privacy: .public)")
+					failure = error
+					newAdapter = nil
+					newHandshake = nil
+					continue
+				}
+
+				Logger.heartbeat.info("RSD tunnel up on port \(candidate)")
+				failure = nil
+				break
 			}
 
-			if let err = result {
-				failure = IDeviceSwiftError(err)
-				return
-			}
+			guard failure == nil else { return }
 
 			restartLock.lock()
 			defer { restartLock.unlock() }
@@ -215,7 +235,6 @@ extension HeartbeatManager {
 		}
 
 		if let failure {
-			Logger.heartbeat.error("RSD tunnel failed: \(failure.description, privacy: .public)")
 			throw failure
 		}
 	}
