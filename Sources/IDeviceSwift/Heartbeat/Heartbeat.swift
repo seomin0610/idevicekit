@@ -17,14 +17,14 @@ public class HeartbeatManager {
 	
 	typealias IdevicePairingFile = OpaquePointer
 	typealias RpPairingFileHandle = OpaquePointer
-	typealias TcpProviderHandle = OpaquePointer
-	typealias AdapterHandle = OpaquePointer
+	public typealias TcpProviderHandle = OpaquePointer
+	public typealias AdapterHandle = OpaquePointer
 	typealias RemoteServerHandle = OpaquePointer
-	typealias RsdHandshakeHandle = OpaquePointer
+	public typealias RsdHandshakeHandle = OpaquePointer
 	typealias HeartbeatClientHandle = OpaquePointer
 	
 	public var fileManager = FileManager.default
-	var provider: TcpProviderHandle?
+	public var provider: TcpProviderHandle?
 	public var heartbeatThread: Thread?
 	
 	public var sessionId: UInt32? = nil
