@@ -242,7 +242,7 @@ private final class _PairableHost: NSObject, NetServiceDelegate, @unchecked Send
 		var length = socklen_t(MemoryLayout<sockaddr_in>.size)
 		let bound = withUnsafeMutablePointer(to: &addr) {
 			$0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-				bind(fd, $0, length) == 0 && listen(fd, 4) == 0 && getsockname(fd, $0, &length) == 0
+				Darwin.bind(fd, $0, length) == 0 && listen(fd, 4) == 0 && getsockname(fd, $0, &length) == 0
 			}
 		}
 		guard bound else {
