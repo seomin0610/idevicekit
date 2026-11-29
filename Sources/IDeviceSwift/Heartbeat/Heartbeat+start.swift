@@ -147,6 +147,10 @@ extension HeartbeatManager {
 	public func ensureRSDTunnel() throws {
 		guard let pairingFile = getPairingRsd() else {
 			Logger.heartbeat.error("RSD pairing file not found")
+			if let lockdownPairing = getPairing() {
+				idevice_pairing_file_free(lockdownPairing)
+				throw IDeviceSwiftError(message: "This pairing file doesn't work on iOS 26.4 and later. Pair on this device to make a new one.")
+			}
 			throw IDeviceSwiftError(message: "Missing Pairing")
 		}
 
